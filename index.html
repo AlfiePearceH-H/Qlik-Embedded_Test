@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Qlik Embed Test</title>
+    <script
+        crossorigin="anonymous"
+        type="application/javascript"
+        src="https://cdn.jsdelivr.net/npm/@qlik/embed-web-components@1/dist/index.min.js"
+        data-host="https://86y4rdmlmitiydj.uk.qlikcloud.com"
+        data-client-id="01a25b9e3e473252fdcb42044c734792"
+        data-redirect-uri="http://localhost:8080/oauth-callback.html"
+        data-access-token-storage="session"
+    ></script>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            font-family: sans-serif;
+            font-size: 14px;
+            background-color: #f5f5f5;
+            color: #333;
+            height: 100%;
+            width: 100%;
+        }
+
+        #container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .embed-container,
+        .field-container,
+        .filters-container,
+        .chart-container,
+        #visualization {
+            width: 100%;
+            height: 500px;
+            border: 1px solid #ccc;
+            overflow: auto;
+        }
+    
+        .filters-container {
+            height: 100px;
+        }
+
+        .embed-container {
+            height: 800px;
+            width: 1200px;
+            flex-grow: 1;
+            border-radius: 3px;
+            box-shadow: 1px 1px 10px rgba(0, 0, 0, 0.2);
+            position: relative;
+            box-sizing: border-box;
+            overflow: auto;
+            position: relative;
+        }
+    
+        #visualization qlik-embed {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .sheet-navigation {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 12px 0;
+        }
+
+        .sheet-navigation button {
+            cursor: pointer;
+        }
+
+        .sheet-navigation button:disabled {
+            cursor: default;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <h1>Embedded Qlik Visualization</h1>
+    <div id="container">
+    <div id="visualization">
+    <qlik-embed
+        ui="analytics/sheet"
+        app-id="dfa30a1e-d80a-42c4-a3d6-954a1f662657"
+        object-id="17cc396c-a0d2-474e-9d0c-e3dff4c73f02"
+    ></qlik-embed>
+    </div>
+
+    <div class="chart-container">
+    <qlik-embed
+        id="chart"
+        ui="analytics/chart"
+        app-id="dfa30a1e-d80a-42c4-a3d6-954a1f662657"
+        object-id="66f0999b-266b-4cfd-959e-10a006e49183"
+    ></qlik-embed>
+    </div>
+
+    <div class="embed-container">
+    <qlik-embed
+        id="classicApp"
+        ui="classic/app"
+        app-id="dfa30a1e-d80a-42c4-a3d6-954a1f662657"
+        sheet-id="RmpPzG"
+    ></qlik-embed>
+    </div>
+    <div class="field-container">
+    <qlik-embed
+        ui="analytics/field"
+        app-id="dfa30a1e-d80a-42c4-a3d6-954a1f662657"
+        field-id="AE Attendance 4HourWait TimeBand"
+    ></qlik-embed>
+    </div>
+
+    <div class="filters-container">
+    <qlik-embed
+        ui="analytics/selections"
+        app-id="dfa30a1e-d80a-42c4-a3d6-954a1f662657"
+    ></qlik-embed>
+    </div>
+
+    </div>
+
+    <div class="sheet-navigation">
+        <button id="previousSheetBtn" type="button">Previous sheet</button>
+        <button id="nextSheetBtn" type="button">Next sheet</button>
+        <strong id="sheetTitle"></strong>
+    </div>
+
+    <button id="undoBtn">Undo selections</button>
+    <button id="redoBtn">Redo selections</button>
+    <button id="clearBtn">Clear selections</button>
+
+    <label for="bookmarkDropdown">Apply bookmark:</label>
+    <select id="bookmarkDropdown">
+        <option value="">Select a bookmark...</option>
+    </select>
+
+    <div>
+        <strong>App name:</strong> <span id="appName"></span><br>
+        <strong>Last reload:</strong> <span id="lastReload"></span>
+    </div>
+    <script type="module">
+        const refApi = await document.getElementById("chart").getRefApi();
+        const doc = await refApi.getDoc();
+        // add your logic here
+
+        document.getElementById("undoBtn").onclick = async () => {
+            const undoSelect = await doc.back();
+        };
+        document.getElementById("redoBtn").onclick = async () => {
+            const redoSelect = await doc.forward();
+        };
+        document.getElementById("clearBtn").onclick = async () => {
+            const clearSelect = await doc.clearAll();
+        };
+
+        document.getElementById("appName").textContent = doc.layout.qTitle;
+        document.getElementById("lastReload").textContent = doc.layout.qLastReloadTime;
+
+        const classicApp = document.getElementById("classicApp");
+        const previousSheetBtn = document.getElementById("previousSheetBtn");
+        const nextSheetBtn = document.getElementById("nextSheetBtn");
+        const sheetTitle = document.getElementById("sheetTitle");
+        let sheets = [];
+        let currentSheetIndex = -1;
+
+        function showCurrentSheet() {
+            if (!sheets.length || currentSheetIndex < 0) {
+                previousSheetBtn.disabled = true;
+                nextSheetBtn.disabled = true;
+                sheetTitle.textContent = "";
+                return;
+            }
+
+            const sheet = sheets[currentSheetIndex];
+            classicApp.setAttribute("sheet-id", sheet.qInfo.qId);
+            sheetTitle.textContent = sheet.qMeta.title || sheet.qInfo.qId;
+            previousSheetBtn.disabled = currentSheetIndex === 0;
+            nextSheetBtn.disabled = currentSheetIndex === sheets.length - 1;
+        }
+
+        async function loadSheets() {
+            sheets = await doc.getSheetList();
+            const initialSheetId = classicApp.getAttribute("sheet-id");
+            currentSheetIndex = sheets.findIndex(
+                (sheet) => sheet.qInfo.qId === initialSheetId
+            );
+
+            if (currentSheetIndex === -1) {
+                currentSheetIndex = 0;
+            }
+
+            showCurrentSheet();
+        }
+
+        previousSheetBtn.onclick = () => {
+            if (currentSheetIndex > 0) {
+                currentSheetIndex -= 1;
+                showCurrentSheet();
+            }
+        };
+
+        nextSheetBtn.onclick = () => {
+            if (currentSheetIndex < sheets.length - 1) {
+                currentSheetIndex += 1;
+                showCurrentSheet();
+            }
+        };
+        
+        async function populateBookmarks() {
+            const bookmarkList = await doc.getBookmarkList();
+            const dropdown = document.getElementById("bookmarkDropdown");
+            // Clear existing options except the first
+            dropdown.length = 1;
+            bookmarkList.forEach((bm) => {
+                const option = document.createElement("option");
+                option.value = bm.qInfo.qId;
+                option.textContent = bm.qMeta.title;
+                dropdown.appendChild(option);
+            });
+            }
+
+            document.getElementById("bookmarkDropdown").onchange = async (e) => {
+            const bookmarkId = e.target.value;
+            if (bookmarkId) {
+                await doc.applyBookmark(bookmarkId);
+            }
+        };
+
+    // Call this after doc is ready
+    loadSheets();
+    populateBookmarks();
+    </script>  
+</body>
+</html>
